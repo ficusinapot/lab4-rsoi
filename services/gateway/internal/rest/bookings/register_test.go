@@ -26,6 +26,7 @@ func TestGatewayContract(t *testing.T) {
 	reservationUID := uuid.MustParse("9b4ba1f7-e5ac-465b-ace4-7b54dec20f9a")
 	const testUser = "user"
 	const reservationsPath = "/api/v1/reservations"
+	const loyaltyPath = "/api/v1/loyalty"
 	const validBody = `{"hotelUid":"049161bb-badd-4fa8-9d90-87c9a82b0668","startDate":"2026-01-01","endDate":"2026-01-04"}`
 	for _, tc := range []struct {
 		name        string
@@ -41,7 +42,7 @@ func TestGatewayContract(t *testing.T) {
 		{
 			name:     "loyalty",
 			method:   http.MethodGet,
-			path:     "/api/v1/loyalty",
+			path:     loyaltyPath,
 			user:     testUser,
 			status:   http.StatusOK,
 			wantBody: `{"status":"BRONZE","discount":5,"reservationCount":0}`,
@@ -53,7 +54,7 @@ func TestGatewayContract(t *testing.T) {
 		{
 			name:     "loyalty outage",
 			method:   http.MethodGet,
-			path:     "/api/v1/loyalty",
+			path:     loyaltyPath,
 			user:     testUser,
 			status:   http.StatusServiceUnavailable,
 			wantBody: `{"message":"Loyalty Service unavailable"}`,
@@ -160,7 +161,7 @@ func TestGatewayContract(t *testing.T) {
 		{
 			name:   "missing user",
 			method: http.MethodGet,
-			path:   "/api/v1/loyalty",
+			path:   loyaltyPath,
 			status: http.StatusBadRequest,
 		},
 		{

@@ -33,3 +33,4 @@ clients:
   payment_url: http://localhost:8060/api/v1
   loyalty_url: http://localhost:8050/api/v1
   timeout: 5s
+  dial_timeout: 2s

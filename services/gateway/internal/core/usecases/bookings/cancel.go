@@ -2,8 +2,6 @@ package bookings
 
 import (
 	"context"
-	"errors"
-	"syscall"
 	"uuid"
 
 	"github.com/samber/oops"
@@ -30,7 +28,7 @@ func (s *Service) Cancel(ctx context.Context, id uuid.UUID, user string) (err er
 		return oops.Wrapf(err, "cancel payment")
 	}
 	err = s.loyalty.ChangeLoyalty(ctx, user, -1)
-	if !errors.Is(err, syscall.ECONNREFUSED) {
+	if !loyaltyDialFailed(err) {
 		return oops.Wrapf(err, "decrease loyalty")
 	}
 	s.pendingMu.Lock()

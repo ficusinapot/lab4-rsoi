@@ -20,6 +20,7 @@ type Config struct {
 	PaymentURL                string        `mapstructure:"payment_url"`
 	LoyaltyURL                string        `mapstructure:"loyalty_url"`
 	Timeout                   time.Duration `mapstructure:"timeout"`
+	DialTimeout               time.Duration `mapstructure:"dial_timeout"`
 	MaxInFlight               int           `mapstructure:"max_in_flight"`
 	MaxIdleConnections        int           `mapstructure:"max_idle_connections"`
 	MaxIdleConnectionsPerHost int           `mapstructure:"max_idle_connections_per_host"`
@@ -40,6 +41,9 @@ func (c Config) Validate() error {
 		c.MaxIdleConnectionsPerHost <= 0 || c.IdleConnectionTimeout <= 0 {
 		return oops.Errorf("client timeout and connection limits must be positive")
 	}
+	if c.DialTimeout < 0 || c.DialTimeout >= c.Timeout {
+		return oops.Errorf("dial_timeout must be nonnegative and shorter than the client timeout")
+	}
 	return nil
 }
 
@@ -50,6 +54,10 @@ type Client struct {
 
 func New(cfg Config) *Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if cfg.DialTimeout > 0 {
+		dialer := &net.Dialer{Timeout: cfg.DialTimeout}
+		transport.DialContext = dialer.DialContext
+	}
 	transport.MaxIdleConns = cfg.MaxIdleConnections
 	transport.MaxIdleConnsPerHost = cfg.MaxIdleConnectionsPerHost
 	transport.IdleConnTimeout = cfg.IdleConnectionTimeout

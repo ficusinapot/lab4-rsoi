@@ -1,7 +1,9 @@
 package bookings
 
 import (
+	"context"
 	"errors"
+	"net"
 	"syscall"
 	"testing"
 	"uuid"
@@ -130,6 +132,9 @@ func TestCancelReconcilesLoyaltyAfterRecovery(t *testing.T) {
 	reservations := NewMockReservations(ctrl)
 	payments := NewMockPayments(ctrl)
 	loyalty := NewMockLoyalty(ctrl)
+	dialTimeout := errors.Join(model.ErrUpstreamTimeout, &net.OpError{
+		Op: "dial", Net: "tcp", Err: context.DeadlineExceeded,
+	})
 	refused := errors.Join(model.ErrUpstreamUnavailable, syscall.ECONNREFUSED)
 	want := model.Loyalty{Status: model.LoyaltyGold, Discount: 10, ReservationCount: 25}
 	gomock.InOrder(
@@ -138,7 +143,7 @@ func TestCancelReconcilesLoyaltyAfterRecovery(t *testing.T) {
 		}, nil),
 		reservations.EXPECT().CancelReservation(gomock.Any(), id, testUser).Return(nil),
 		payments.EXPECT().CancelPayment(gomock.Any(), paymentID).Return(nil),
-		loyalty.EXPECT().ChangeLoyalty(gomock.Any(), testUser, -1).Return(refused),
+		loyalty.EXPECT().ChangeLoyalty(gomock.Any(), testUser, -1).Return(dialTimeout),
 		loyalty.EXPECT().ChangeLoyalty(gomock.Any(), testUser, -1).Return(refused),
 		loyalty.EXPECT().ChangeLoyalty(gomock.Any(), testUser, -1).Return(nil),
 		loyalty.EXPECT().Loyalty(gomock.Any(), testUser).Return(want, nil).Times(2),
