@@ -1,0 +1,7 @@
+image: ""
+port: 8080
+configSecret: ""
+configChecksum: ""
+ingress:
+  enabled: false
+  className: nginx
