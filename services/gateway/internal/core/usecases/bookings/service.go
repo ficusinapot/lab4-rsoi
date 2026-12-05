@@ -2,7 +2,6 @@ package bookings
 
 import (
 	"strings"
-	"sync"
 	"unicode/utf8"
 
 	"github.com/samber/oops"
@@ -13,12 +12,10 @@ import (
 )
 
 type Service struct {
-	reservations   reservationifc.Bookings
-	payments       paymentifc.Payments
-	loyalty        loyaltyifc.Client
-	concurrency    int
-	pendingMu      sync.Mutex
-	pendingLoyalty map[string]int
+	reservations reservationifc.Bookings
+	payments     paymentifc.Payments
+	loyalty      loyaltyifc.Client
+	concurrency  int
 }
 
 func New(
@@ -28,11 +25,10 @@ func New(
 	concurrency int,
 ) *Service {
 	return &Service{
-		reservations:   reservations,
-		payments:       payments,
-		loyalty:        loyalty,
-		concurrency:    concurrency,
-		pendingLoyalty: make(map[string]int),
+		reservations: reservations,
+		payments:     payments,
+		loyalty:      loyalty,
+		concurrency:  concurrency,
 	}
 }
 

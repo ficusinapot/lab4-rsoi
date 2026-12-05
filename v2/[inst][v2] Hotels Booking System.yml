@@ -15,13 +15,13 @@ paths:
           in: query
           required: false
           schema:
-            type: integer
+            type: number
             minimum: 0
         - name: size
           in: query
           required: false
           schema:
-            type: integer
+            type: number
             minimum: 1
             maximum: 100
       responses:
@@ -189,7 +189,6 @@ components:
   schemas:
     PaginationResponse:
       type: object
-      required: [page, pageSize, totalElements, items]
       example:
         {
           "page": 1,
@@ -209,13 +208,13 @@ components:
         }
       properties:
         page:
-          type: integer
+          type: number
           description: Номер страницы
         pageSize:
-          type: integer
+          type: number
           description: Количество элементов на странице
         totalElements:
-          type: integer
+          type: number
           description: Общее количество элементов
         items:
           type: array
@@ -224,7 +223,6 @@ components:
 
     HotelResponse:
       type: object
-      required: [hotelUid, name, country, city, address, price]
       example:
         {
           "hotelUid": "049161bb-badd-4fa8-9d90-87c9a82b0668",
@@ -253,15 +251,14 @@ components:
           type: string
           description: Адрес отеля
         stars:
-          type: integer
+          type: number
           description: Количество звезд отеля
         price:
-          type: integer
+          type: number
           description: Цена номера за сутки
 
     HotelInfo:
       type: object
-      required: [hotelUid, name, fullAddress]
       example:
         {
           "hotelUid": "049161bb-badd-4fa8-9d90-87c9a82b0668",
@@ -281,12 +278,11 @@ components:
           type: string
           description: Полный адрес отеля
         stars:
-          type: integer
+          type: number
           description: Количество звезд отеля
 
     UserInfoResponse:
       type: object
-      required: [reservations, loyalty]
       example:
         {
           "reservations": [
@@ -322,7 +318,6 @@ components:
 
     ReservationResponse:
       type: object
-      required: [reservationUid, hotel, startDate, endDate, status, payment]
       example:
         {
           "reservationUid": "9b4ba1f7-e5ac-465b-ace4-7b54dec20f9a",
@@ -350,11 +345,11 @@ components:
         startDate:
           type: string
           description: Дата начала брони
-          format: date
+          format: ISO 8601
         endDate:
           type: string
           description: Дата начала брони
-          format: date
+          format: ISO 8601
         status:
           type: string
           description: Статус бронирования
@@ -367,7 +362,6 @@ components:
 
     CreateReservationRequest:
       type: object
-      required: [hotelUid, startDate, endDate]
       example:
         {
           "hotelUid": "049161bb-badd-4fa8-9d90-87c9a82b0668",
@@ -382,15 +376,14 @@ components:
         startDate:
           type: string
           description: Дата начала брони
-          format: date
+          format: ISO 8601
         endDate:
           type: string
           description: Дата начала брони
-          format: date
+          format: ISO 8601
 
     CreateReservationResponse:
       type: object
-      required: [reservationUid, hotelUid, startDate, endDate, discount, status, payment]
       example:
         {
           "reservationUid": "9b4ba1f7-e5ac-465b-ace4-7b54dec20f9a",
@@ -416,13 +409,13 @@ components:
         startDate:
           type: string
           description: Дата начала брони
-          format: date
+          format: ISO 8601
         endDate:
           type: string
           description: Дата начала брони
-          format: date
+          format: ISO 8601
         discount:
-          type: integer
+          type: string
           description: Скидка за участие в бонусной программе
         status:
           type: string
@@ -436,7 +429,6 @@ components:
 
     PaymentInfo:
       type: object
-      required: [status, price]
       example:
         {
           "status": "PAID",
@@ -451,12 +443,11 @@ components:
             - REVERSED
             - CANCELED
         price:
-          type: integer
+          type: number
           description: Сумма операции
 
     LoyaltyInfoResponse:
       type: object
-      required: [status, discount, reservationCount]
       example:
         {
           "status": "GOLD",
@@ -472,10 +463,10 @@ components:
             - SILVER
             - GOLD
         discount:
-          type: integer
+          type: number
           description: Скидка по программе лояльности
         reservationCount:
-          type: integer
+          type: number
           description: Количество бронирований
 
     ErrorDescription:

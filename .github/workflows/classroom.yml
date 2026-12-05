@@ -1,8 +1,14 @@
 name: GitHub Classroom Workflow
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
+  actions: read
+  checks: write
 
 jobs:
   build:
@@ -19,6 +25,8 @@ jobs:
       INGRESS_CLASS: ${{ vars.INGRESS_CLASS || 'nginx' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: modules/platform/go.mod
@@ -39,8 +47,9 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
         if: env.DEPLOY == 'true'
-      - name: Build and publish images
+      - name: Build images
         if: env.DEPLOY == 'true'
+        timeout-minutes: 10
         run: docker compose build --push
       - uses: azure/setup-helm@v4
         if: env.DEPLOY == 'true'
@@ -67,16 +76,28 @@ jobs:
         run: |
           : "${KUBE_CONFIG:?configure the CI kubeconfig in GitHub Secrets}"
           umask 077
-          printf '%s\n' "$KUBE_CONFIG" > "$RUNNER_TEMP/lab4-kubeconfig"
-          printf 'KUBECONFIG=%s\n' "$RUNNER_TEMP/lab4-kubeconfig" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/.kube"
+          printf '%s\n' "$KUBE_CONFIG" > "$HOME/.kube/config"
       - name: Deploy and seed test data
         if: env.DEPLOY == 'true'
         run: |
           scripts/deploy-k8s.sh
           scripts/prepare-classroom.sh test
+      - name: Wait before services are ready
+        if: env.DEPLOY == 'true'
+        run: |
+          kubectl wait -n test -l app.kubernetes.io/name=gateway pod --for=condition=Ready --timeout=3m
           : "${GATEWAY_URL:?configure the public Ingress URL in GitHub Variables}"
           curl -fsS --retry 20 --retry-all-errors --retry-delay 2 --max-time 10 "${GATEWAY_URL%/}/manage/health"
-      - name: Run v2 acceptance tests
+      - name: Configure Postman environment
         if: env.DEPLOY == 'true'
-        timeout-minutes: 10
-        run: bash scripts/test-script.sh v2 loyalty test
+        run: |
+          environment=v2/postman/environment.json
+          jq --arg url "${GATEWAY_URL%/}" '(.values[] | select(.key == "baseUrl")).value = $url' \
+            "$environment" > "$RUNNER_TEMP/lab4-postman.json"
+          cp "$RUNNER_TEMP/lab4-postman.json" "$environment"
+
+      - name: Autograding
+        uses: education/autograding@v1
+        continue-on-error: true
+        if: env.DEPLOY == 'true'

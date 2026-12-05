@@ -4,10 +4,18 @@
 
 Система поиска и бронирования отелей на выбранные даты. Сервис лояльности
 предоставляет скидку в зависимости от количества бронирований пользователя.
-При изменениях сохраняй описанные в `README.md` API и бизнес-правила.
+При изменениях сохраняй описанные в `v2/README.md` API и бизнес-правила.
 Не добавляй требования, которых нет в спецификации.
 
 ## Требования лабораторной
+
+В репозитории используется только вариант `v2`.
+
+Файлы из [шаблона ЛР №4](https://github.com/bmstu-rsoi/lab4-template)
+храни без изменений, кроме TODO и плейсхолдеров в `classroom.yml`
+и `autograding.json` и правил `.gitignore` для локальных файлов проекта.
+Спецификация для генерации gateway находится
+в `services/gateway/internal/rest/bookings/api/openapi.yaml`.
 
 Источник: [lab2-template](https://github.com/bmstu-rsoi/lab2-template).
 Проект соответствует варианту `v2` (Hotels Booking System).
@@ -25,8 +33,8 @@
 - Упакуй каждый сервис в Docker; настрой сборку и запуск контейнеров
   в `docker-compose.yml` через `build`.
 - Храни код на GitHub. В `.github/workflows/classroom.yml` добавь
-  сборку и unit-тесты. Приемочную Postman-коллекцию `v2` запускай через Newman
-  напрямую, без GitHub Classroom autograder.
+  сборку и unit-тесты. Приёмочную Postman-коллекцию `v2` запускай через
+  штатный `education/autograding@v1` и `autograding.json`.
 
 ## Окружение и проверка
 

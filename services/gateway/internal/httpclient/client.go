@@ -78,13 +78,17 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 		return nil, oops.Wrap(errors.Join(entities.ErrUpstreamTimeout, req.Context().Err()))
 	case c.slots <- struct{}{}:
 	}
-	res, err := c.http.Do(req) //nolint:gosec // upstream URLs come from validated service configuration.
+	res, err := c.http.Do(req)
 	if err != nil {
 		<-c.slots
 		failure := entities.ErrUpstreamUnavailable
 		var timeout net.Error
 		if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout()) {
 			failure = entities.ErrUpstreamTimeout
+		}
+		var operation *net.OpError
+		if errors.As(err, &operation) && operation.Op == "dial" {
+			failure = errors.Join(failure, entities.ErrUpstreamNotSent)
 		}
 		return nil, oops.With("method", req.Method).Wrap(errors.Join(failure, err))
 	}

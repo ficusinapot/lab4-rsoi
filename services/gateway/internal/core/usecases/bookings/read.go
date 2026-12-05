@@ -42,9 +42,6 @@ func (s *Service) Loyalty(ctx context.Context, user string) (entities.Loyalty, e
 	if err := validateUser(user); err != nil {
 		return entities.Loyalty{}, err
 	}
-	if err := s.applyPendingLoyalty(ctx, user); err != nil {
-		return entities.Loyalty{}, loyaltyReadError(err)
-	}
 	item, err := s.loyalty.Loyalty(ctx, user)
 	return item, loyaltyReadError(err)
 }

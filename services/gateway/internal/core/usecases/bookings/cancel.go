@@ -27,12 +27,5 @@ func (s *Service) Cancel(ctx context.Context, id uuid.UUID, user string) (err er
 	if err = s.payments.CancelPayment(ctx, row.PaymentUID); err != nil {
 		return oops.Wrapf(err, "cancel payment")
 	}
-	err = s.loyalty.ChangeLoyalty(ctx, user, -1)
-	if !loyaltyDialFailed(err) {
-		return oops.Wrapf(err, "decrease loyalty")
-	}
-	s.pendingMu.Lock()
-	s.pendingLoyalty[user]++
-	s.pendingMu.Unlock()
-	return nil
+	return oops.Wrapf(s.loyalty.ChangeLoyalty(ctx, user, -1), "decrease loyalty")
 }

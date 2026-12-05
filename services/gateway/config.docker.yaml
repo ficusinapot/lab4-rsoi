@@ -1,4 +1,5 @@
 enrichment_concurrency: 4
+loyalty_retry_interval: 500ms
 http:
   api_prefix: /api/v1
   address: ":8080"

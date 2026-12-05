@@ -1,40 +1,71 @@
 #!/usr/bin/env bash
-set -euo pipefail
 
-variant=${1:-${VARIANT:-v2}}
-deployment=${2:-${DEPLOYMENT_NAME:-loyalty}}
-namespace=${3:-${NAMESPACE:-test}}
-: "${GATEWAY_URL:?set GATEWAY_URL to the public Ingress URL}"
+set -e
 
-kube=(kubectl -n "$namespace")
-environment=$(mktemp)
-cp "$variant/postman/environment.json" "$environment"
-restore=false
+variant=${1:-${VARIANT}}
+deployment=${2:-${DEPLOYMENT_NAME}}
+namespace=${3:-${NAMESPACE}}
 
-cleanup() {
-    rm -f "$environment"
-    if "$restore"; then
-        "${kube[@]}" scale deployment "$deployment" --replicas=1
-    fi
-}
-trap cleanup EXIT
+[[ -z $namespace ]] && namespace="default"
 
-run_folder() {
-    newman run "$variant/postman/collection.json" --folder "$1" --delay-request 100 \
-        --environment "$environment" --export-environment "$environment" \
-        --env-var "baseUrl=${GATEWAY_URL%/}" --timeout-request 10000
+path=$(dirname "$0")
+
+timed() {
+  end=$(date +%s)
+  dt=$(($end - $1))
+  dd=$(($dt / 86400))
+  dt2=$(($dt - 86400 * $dd))
+  dh=$(($dt2 / 3600))
+  dt3=$(($dt2 - 3600 * $dh))
+  dm=$(($dt3 / 60))
+  ds=$(($dt3 - 60 * $dm))
+
+  LC_NUMERIC=C printf "\nTotal runtime: %02d min %02d seconds\n" "$dm" "$ds"
 }
 
-run_folder success
-restore=true
-for step in 1 2 3 4; do
-    if (( step % 2 )); then
-        "${kube[@]}" scale deployment "$deployment" --replicas=0
-        "${kube[@]}" wait --for=delete pod -l "app.kubernetes.io/name=$deployment" --timeout=2m
-    else
-        "${kube[@]}" scale deployment "$deployment" --replicas=1
-        "${kube[@]}" rollout status deployment/"$deployment" --timeout=3m
-    fi
-    run_folder "step$step"
-done
-restore=false
+success() {
+  newman run \
+    --delay-request=100 \
+    --folder=success \
+    --export-environment "$variant"/postman/environment.json \
+    --environment "$variant"/postman/environment.json \
+    "$variant"/postman/collection.json
+}
+
+step() {
+  local step=$1
+  [[ $((step % 2)) -eq 0 ]] && replicas=1 || replicas=0
+
+  printf "=== Step %d: scale %s to %s ===\n" "$step" "$deployment" "$replicas"
+
+  kubectl scale deployment "$deployment" -n "$namespace" --replicas "$replicas" 
+
+  newman run \
+    --delay-request=100 \
+    --folder=step"$step" \
+    --export-environment "$variant"/postman/environment.json \
+    --environment "$variant"/postman/environment.json \
+    "$variant"/postman/collection.json
+
+  printf "=== Step %d completed ===\n" "$step"
+}
+
+start=$(date +%s)
+trap 'timed $start' EXIT
+
+printf "=== Start test scenario ===\n"
+
+# success execute
+success
+
+# stop service
+step 1
+
+# start service
+step 2
+
+# stop service
+step 3
+
+# start service
+step 4

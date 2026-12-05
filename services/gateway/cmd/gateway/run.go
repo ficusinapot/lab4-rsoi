@@ -6,6 +6,7 @@ import (
 	"lab2/gateway/internal/core/usecases/bookings"
 	"lab2/gateway/internal/httpclient"
 	loyaltyrepo "lab2/gateway/internal/loyalty/repos"
+	"lab2/gateway/internal/loyalty/retry"
 	paymentrepo "lab2/gateway/internal/payment/repos"
 	reservationrepo "lab2/gateway/internal/reservation/repos"
 	transport "lab2/gateway/internal/rest/bookings"
@@ -51,10 +52,25 @@ func Run(ctx context.Context, cfg Config) error {
 	if err != nil {
 		return oops.Wrap(err)
 	}
-	transport.Register(router, bookings.New(reservations, payments, loyalty, cfg.EnrichmentConcurrency), logger, cfg.HTTP)
+	loyaltyQueue := retry.NewQueue()
+	loyaltyClient := retry.New(loyalty, loyaltyQueue)
+	loyaltyWorker := retry.NewWorker(loyalty, loyaltyQueue, cfg.LoyaltyRetryInterval, logger)
+	service := bookings.New(reservations, payments, loyaltyClient, cfg.EnrichmentConcurrency)
+	transport.Register(router, service, logger, cfg.HTTP)
 	if err := systemtransport.Register(router, cfg.HTTP, cfg.OpenAPI, telemetry, cfg.Metrics.Path); err != nil {
 		return oops.Wrapf(err, "register service endpoints")
 	}
+	workerCtx, stopWorker := context.WithCancel(ctx)
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		loyaltyWorker.Run(workerCtx)
+	}()
+	defer func() {
+		stopWorker()
+		<-workerDone
+	}()
+
 	logger.Info("gateway listening", "address", cfg.HTTP.Address)
 	return oops.Wrapf(rest.Serve(ctx, cfg.HTTP, router), "run gateway")
 }

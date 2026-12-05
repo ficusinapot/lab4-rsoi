@@ -3,12 +3,13 @@ package bookings
 import (
 	"context"
 	"errors"
-	"net"
-	"syscall"
+	"log/slog"
 	"testing"
+	"time"
 	"uuid"
 
 	"go.uber.org/mock/gomock"
+	"lab2/gateway/internal/loyalty/retry"
 	model "lab2/gateway/internal/models/entities"
 )
 
@@ -132,11 +133,10 @@ func TestCancelReconcilesLoyaltyAfterRecovery(t *testing.T) {
 	reservations := NewMockReservations(ctrl)
 	payments := NewMockPayments(ctrl)
 	loyalty := NewMockLoyalty(ctrl)
-	dialTimeout := errors.Join(model.ErrUpstreamTimeout, &net.OpError{
-		Op: "dial", Net: "tcp", Err: context.DeadlineExceeded,
-	})
-	refused := errors.Join(model.ErrUpstreamUnavailable, syscall.ECONNREFUSED)
+	dialTimeout := errors.Join(model.ErrUpstreamTimeout, model.ErrUpstreamNotSent)
+	refused := errors.Join(model.ErrUpstreamUnavailable, model.ErrUpstreamNotSent)
 	want := model.Loyalty{Status: model.LoyaltyGold, Discount: 10, ReservationCount: 25}
+	applied := make(chan struct{})
 	gomock.InOrder(
 		reservations.EXPECT().Reservation(gomock.Any(), id, testUser).Return(model.InternalReservation{
 			ReservationUID: id, PaymentUID: paymentID, Status: model.ReservationPaid,
@@ -145,15 +145,36 @@ func TestCancelReconcilesLoyaltyAfterRecovery(t *testing.T) {
 		payments.EXPECT().CancelPayment(gomock.Any(), paymentID).Return(nil),
 		loyalty.EXPECT().ChangeLoyalty(gomock.Any(), testUser, -1).Return(dialTimeout),
 		loyalty.EXPECT().ChangeLoyalty(gomock.Any(), testUser, -1).Return(refused),
-		loyalty.EXPECT().ChangeLoyalty(gomock.Any(), testUser, -1).Return(nil),
+		loyalty.EXPECT().ChangeLoyalty(gomock.Any(), testUser, -1).
+			DoAndReturn(func(context.Context, string, int) error {
+				close(applied)
+				return nil
+			}),
 		loyalty.EXPECT().Loyalty(gomock.Any(), testUser).Return(want, nil).Times(2),
 	)
-	service := New(reservations, payments, loyalty, 4)
+	queue := retry.NewQueue()
+	client := retry.New(loyalty, queue)
+	worker := retry.NewWorker(loyalty, queue, time.Millisecond, slog.Default())
+	service := New(reservations, payments, client, 4)
 	if err := service.Cancel(t.Context(), id, testUser); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Loyalty(t.Context(), testUser); !errors.Is(err, model.ErrLoyaltyUnavailable) {
-		t.Fatalf("loyalty during outage: %v", err)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		worker.Run(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	select {
+	case <-applied:
+	case <-time.After(time.Second):
+		t.Fatal("loyalty decrement was not retried in the background")
 	}
 	for range 2 {
 		if got, err := service.Loyalty(t.Context(), testUser); err != nil || got != want {

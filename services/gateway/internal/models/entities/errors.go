@@ -9,5 +9,8 @@ var (
 	ErrUpstreamTimeout     = errors.New("upstream timeout")
 )
 
+// ErrUpstreamNotSent means the transport could not send the request.
+var ErrUpstreamNotSent = errors.New("upstream request not sent")
+
 // ErrLoyaltyUnavailable identifies a temporary failure of the loyalty service.
 var ErrLoyaltyUnavailable = errors.New("Loyalty Service unavailable")
